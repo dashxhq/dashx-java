@@ -15,9 +15,9 @@ type Query {
     groupsList(filter: JSON, order: [JSON!], limit: Int, page: Int): [Group!]!
     issueStatusesList(filter: JSON, order: [JSON!], limit: Int, page: Int): [IssueStatus!]!
     activitiesList(filter: JSON, order: [JSON!], limit: Int, page: Int): [Activity!]!
-    liveActivity(id: UUID, activityKey: String, targetEnvironment: String): LiveActivity!
-    liveActivitiesList(filter: JSON, order: [JSON!], limit: Int, page: Int, targetEnvironment: String): [LiveActivity!]!
-    liveActivitiesAggregate(filter: JSON, targetEnvironment: String): AggregateResponse!
+    liveNotification(id: UUID, notificationKey: String, targetEnvironment: String): LiveNotification!
+    liveNotificationsList(filter: JSON, order: [JSON!], limit: Int, page: Int, targetEnvironment: String): [LiveNotification!]!
+    liveNotificationsAggregate(filter: JSON, targetEnvironment: String): AggregateResponse!
 }
 
 # `updateIssue` is deliberately NOT declared here. Codegen would emit an `UpdateIssueInput` POJO
@@ -31,9 +31,9 @@ type Mutation {
     upsertIssue(input: UpsertIssueInput!): Issue!
     createBroadcast(input: CreateBroadcastInput!): Broadcast!
     startInAppChatConversation(input: StartInAppChatConversationInput!): Conversation!
-    startLiveActivity(input: StartLiveActivityInput!): LiveActivity!
-    updateLiveActivity(input: UpdateLiveActivityInput!): LiveActivity!
-    endLiveActivity(input: EndLiveActivityInput!): LiveActivity!
+    startLiveNotification(input: StartLiveNotificationInput!): LiveNotification!
+    updateLiveNotification(input: UpdateLiveNotificationInput!): LiveNotification!
+    endLiveNotification(input: EndLiveNotificationInput!): LiveNotification!
 }
 
 type Account {
@@ -193,15 +193,15 @@ type Broadcast {
     updatedAt: Timestamp!
 }
 
-type LiveActivity {
+type LiveNotification {
     id: UUID!
     workspaceId: UUID!
     environmentId: UUID!
     apnsIntegrationId: UUID
     fcmIntegrationId: UUID
-    activityKey: String!
-    activityType: String!
-    status: LiveActivityStatus!
+    notificationKey: String!
+    notificationType: String!
+    status: LiveNotificationStatus!
     sequence: Int!
     stateTimestamp: Int!
     attributes: JSON!
@@ -413,44 +413,44 @@ input RecipientStubInput {
     custom: JSON
 }
 
-input LiveActivityDismissPolicyInput {
-    kind: LiveActivityDismissPolicyKind!
+input LiveNotificationDismissPolicyInput {
+    kind: LiveNotificationDismissPolicyKind!
     afterSeconds: Int
 }
 
-input StartLiveActivityInput {
-    activityKey: String!
-    activityType: String!
+input StartLiveNotificationInput {
+    notificationKey: String!
+    notificationType: String!
     recipients: [RecipientStubInput!]!
     attributes: JSON
     state: JSON!
     ios: JSON
     android: JSON
     alert: JSON!
-    priority: LiveActivityPriority
+    priority: LiveNotificationPriority
     staleAt: Timestamp
     expiresAt: Timestamp
     broadcast: Boolean
     targetEnvironment: String
 }
 
-input UpdateLiveActivityInput {
-    activityKey: String!
+input UpdateLiveNotificationInput {
+    notificationKey: String!
     state: JSON!
     ios: JSON
     android: JSON
     alert: JSON
-    priority: LiveActivityPriority
+    priority: LiveNotificationPriority
     staleAt: Timestamp
     targetEnvironment: String
 }
 
-input EndLiveActivityInput {
-    activityKey: String!
+input EndLiveNotificationInput {
+    notificationKey: String!
     state: JSON
     alert: JSON
-    priority: LiveActivityPriority
-    dismissPolicy: LiveActivityDismissPolicyInput
+    priority: LiveNotificationPriority
+    dismissPolicy: LiveNotificationDismissPolicyInput
     targetEnvironment: String
 }
 
@@ -469,18 +469,18 @@ enum RecipientTarget {
     BCC
 }
 
-enum LiveActivityStatus {
+enum LiveNotificationStatus {
     ACTIVE
     ENDED
     EXPIRED
 }
 
-enum LiveActivityPriority {
+enum LiveNotificationPriority {
     HIGH
     NORMAL
 }
 
-enum LiveActivityDismissPolicyKind {
+enum LiveNotificationDismissPolicyKind {
     DEFAULT
     IMMEDIATE
     AFTER_SECONDS

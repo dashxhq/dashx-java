@@ -6,16 +6,16 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 import com.dashx.exception.DashXValidationException;
-import com.dashx.graphql.LiveActivityService;
-import com.dashx.graphql.generated.types.EndLiveActivityInput;
-import com.dashx.graphql.generated.types.LiveActivity;
-import com.dashx.graphql.generated.types.LiveActivityDismissPolicyInput;
-import com.dashx.graphql.generated.types.LiveActivityDismissPolicyKind;
-import com.dashx.graphql.generated.types.LiveActivityStatus;
+import com.dashx.graphql.LiveNotificationService;
+import com.dashx.graphql.generated.types.EndLiveNotificationInput;
+import com.dashx.graphql.generated.types.LiveNotification;
+import com.dashx.graphql.generated.types.LiveNotificationDismissPolicyInput;
+import com.dashx.graphql.generated.types.LiveNotificationDismissPolicyKind;
+import com.dashx.graphql.generated.types.LiveNotificationStatus;
 import com.dashx.graphql.generated.types.RecipientKind;
 import com.dashx.graphql.generated.types.RecipientStubInput;
-import com.dashx.graphql.generated.types.StartLiveActivityInput;
-import com.dashx.graphql.generated.types.UpdateLiveActivityInput;
+import com.dashx.graphql.generated.types.StartLiveNotificationInput;
+import com.dashx.graphql.generated.types.UpdateLiveNotificationInput;
 import com.netflix.graphql.dgs.client.GraphQLResponse;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,11 +37,11 @@ import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 /**
- * Tests for Live Activities: what goes over the wire, how a response is read back, and the edge
+ * Tests for Live Notifications: what goes over the wire, how a response is read back, and the edge
  * validation that stops an input DashX would refuse before a round trip.
  */
 @ExtendWith(MockitoExtension.class)
-class DashXLiveActivityTest {
+class DashXLiveNotificationTest {
 
     @Mock
     private DashXGraphQLClient mockClient;
@@ -54,7 +54,7 @@ class DashXLiveActivityTest {
     @BeforeEach
     void setUp() {
         DashX.resetInstances();
-        dashx = DashX.getInstance("test-live-activity");
+        dashx = DashX.getInstance("test-live-notification");
         dashx.configure(
             new DashXConfig.Builder()
                 // Unroutable, so an input that slipped past validation can never reach a real API.
@@ -85,34 +85,34 @@ class DashXLiveActivityTest {
         return recipient(RecipientKind.ACCOUNT, r -> r.setData(Map.of("accountUid", uid)));
     }
 
-    private static StartLiveActivityInput validStart() {
-        StartLiveActivityInput input = new StartLiveActivityInput();
-        input.setActivityKey("order_98765");
-        input.setActivityType("DashXDefaultActivityAttributes");
+    private static StartLiveNotificationInput validStart() {
+        StartLiveNotificationInput input = new StartLiveNotificationInput();
+        input.setNotificationKey("order_98765");
+        input.setNotificationType("DashXDefaultActivityAttributes");
         input.setRecipients(List.of(accountByUid("user_42")));
         input.setState(Map.of("title", "Preparing your order"));
         input.setAlert(Map.of("title", "Order #98765", "body", "Preparing your order"));
         return input;
     }
 
-    private static UpdateLiveActivityInput validUpdate() {
-        UpdateLiveActivityInput input = new UpdateLiveActivityInput();
-        input.setActivityKey("order_98765");
+    private static UpdateLiveNotificationInput validUpdate() {
+        UpdateLiveNotificationInput input = new UpdateLiveNotificationInput();
+        input.setNotificationKey("order_98765");
         input.setState(Map.of("title", "On the way"));
         return input;
     }
 
-    private static EndLiveActivityInput validEnd() {
-        EndLiveActivityInput input = new EndLiveActivityInput();
-        input.setActivityKey("order_98765");
+    private static EndLiveNotificationInput validEnd() {
+        EndLiveNotificationInput input = new EndLiveNotificationInput();
+        input.setNotificationKey("order_98765");
         return input;
     }
 
-    private static LiveActivityDismissPolicyInput dismissPolicy(
-        LiveActivityDismissPolicyKind kind,
+    private static LiveNotificationDismissPolicyInput dismissPolicy(
+        LiveNotificationDismissPolicyKind kind,
         Integer afterSeconds
     ) {
-        LiveActivityDismissPolicyInput policy = new LiveActivityDismissPolicyInput();
+        LiveNotificationDismissPolicyInput policy = new LiveNotificationDismissPolicyInput();
         policy.setKind(kind);
         policy.setAfterSeconds(afterSeconds);
         return policy;
@@ -123,16 +123,16 @@ class DashXLiveActivityTest {
     @Test
     void eachRevisionSendsItsMutationWithTheWholeInput() {
         when(mockClient.execute(anyString(), any())).thenReturn(Mono.just(mockResponse));
-        when(mockResponse.extractValueAsObject(anyString(), eq(LiveActivity.class)))
-            .thenReturn(new LiveActivity());
-        LiveActivityService service = new LiveActivityService(mockClient);
-        StartLiveActivityInput start = validStart();
-        UpdateLiveActivityInput update = validUpdate();
-        EndLiveActivityInput end = validEnd();
+        when(mockResponse.extractValueAsObject(anyString(), eq(LiveNotification.class)))
+            .thenReturn(new LiveNotification());
+        LiveNotificationService service = new LiveNotificationService(mockClient);
+        StartLiveNotificationInput start = validStart();
+        UpdateLiveNotificationInput update = validUpdate();
+        EndLiveNotificationInput end = validEnd();
 
-        StepVerifier.create(service.startLiveActivity(start)).expectNextCount(1).verifyComplete();
-        StepVerifier.create(service.updateLiveActivity(update)).expectNextCount(1).verifyComplete();
-        StepVerifier.create(service.endLiveActivity(end)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(service.startLiveNotification(start)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(service.updateLiveNotification(update)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(service.endLiveNotification(end)).expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
         @SuppressWarnings("unchecked")
@@ -140,9 +140,9 @@ class DashXLiveActivityTest {
         verify(mockClient, times(3)).execute(queries.capture(), variables.capture());
 
         String[][] expected = {
-            { "mutation StartLiveActivity($input: StartLiveActivityInput!)", "startLiveActivity(input: $input)" },
-            { "mutation UpdateLiveActivity($input: UpdateLiveActivityInput!)", "updateLiveActivity(input: $input)" },
-            { "mutation EndLiveActivity($input: EndLiveActivityInput!)", "endLiveActivity(input: $input)" },
+            { "mutation StartLiveNotification($input: StartLiveNotificationInput!)", "startLiveNotification(input: $input)" },
+            { "mutation UpdateLiveNotification($input: UpdateLiveNotificationInput!)", "updateLiveNotification(input: $input)" },
+            { "mutation EndLiveNotification($input: EndLiveNotificationInput!)", "endLiveNotification(input: $input)" },
         };
         Object[] inputs = { start, update, end };
         for (int i = 0; i < 3; i++) {
@@ -151,20 +151,20 @@ class DashXLiveActivityTest {
             assertTrue(query.contains(expected[i][1]), query);
             assertSame(inputs[i], variables.getAllValues().get(i).get("input"));
         }
-        verify(mockResponse).extractValueAsObject("startLiveActivity", LiveActivity.class);
-        verify(mockResponse).extractValueAsObject("updateLiveActivity", LiveActivity.class);
-        verify(mockResponse).extractValueAsObject("endLiveActivity", LiveActivity.class);
+        verify(mockResponse).extractValueAsObject("startLiveNotification", LiveNotification.class);
+        verify(mockResponse).extractValueAsObject("updateLiveNotification", LiveNotification.class);
+        verify(mockResponse).extractValueAsObject("endLiveNotification", LiveNotification.class);
     }
 
     @Test
     void listingSendsOnlyTheArgumentsGiven() {
         when(mockClient.execute(anyString(), any())).thenReturn(Mono.just(mockResponse));
-        when(mockResponse.extractValueAsObject("liveActivitiesList", LiveActivity[].class))
+        when(mockResponse.extractValueAsObject("liveNotificationsList", LiveNotification[].class))
             .thenReturn(null);
-        LiveActivityService service = new LiveActivityService(mockClient);
+        LiveNotificationService service = new LiveNotificationService(mockClient);
 
         StepVerifier.create(
-            service.listLiveActivities(Map.of("status", Map.of("eq", "ACTIVE")), null, 10, null, "production")
+            service.listLiveNotifications(Map.of("status", Map.of("eq", "ACTIVE")), null, 10, null, "production")
         )
             .expectNext(List.of())
             .verifyComplete();
@@ -183,13 +183,13 @@ class DashXLiveActivityTest {
     }
 
     @Test
-    void anActivityIsReadBackFromTheResponse() {
+    void aLiveNotificationIsReadBackFromTheResponse() {
         GraphQLResponse response = new GraphQLResponse(
             """
-            {"data": {"liveActivity": {
+            {"data": {"liveNotification": {
                 "id": "11111111-1111-4111-8111-111111111111",
-                "activityKey": "order_98765",
-                "activityType": "DashXDefaultActivityAttributes",
+                "notificationKey": "order_98765",
+                "notificationType": "DashXDefaultActivityAttributes",
                 "status": "ACTIVE",
                 "sequence": 3,
                 "stateTimestamp": 1796365200,
@@ -203,22 +203,22 @@ class DashXLiveActivityTest {
         );
         when(mockClient.execute(anyString(), any())).thenReturn(Mono.just(response));
 
-        LiveActivity activity = new LiveActivityService(mockClient)
-            .getLiveActivity("", "order_98765", null)
+        LiveNotification notification = new LiveNotificationService(mockClient)
+            .getLiveNotification("", "order_98765", null)
             .block();
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> variables = ArgumentCaptor.forClass(Map.class);
         verify(mockClient).execute(anyString(), variables.capture());
-        assertEquals(Map.of("activityKey", "order_98765"), variables.getValue());
+        assertEquals(Map.of("notificationKey", "order_98765"), variables.getValue());
 
-        assertNotNull(activity);
-        assertEquals(LiveActivityStatus.ACTIVE, activity.getStatus());
-        assertEquals(3, activity.getSequence());
-        assertEquals("dHN0LXNyY2gtY2hubA==", activity.getApnsChannelId());
+        assertNotNull(notification);
+        assertEquals(LiveNotificationStatus.ACTIVE, notification.getStatus());
+        assertEquals(3, notification.getSequence());
+        assertEquals("dHN0LXNyY2gtY2hubA==", notification.getApnsChannelId());
         assertEquals(
             Map.of("current", 60, "total", 100),
-            activity.getCurrentState().get("progress")
+            notification.getCurrentState().get("progress")
         );
     }
 
@@ -240,17 +240,17 @@ class DashXLiveActivityTest {
         );
     }
 
-    private static StartLiveActivityInput start(Consumer<StartLiveActivityInput> change) {
-        StartLiveActivityInput input = validStart();
+    private static StartLiveNotificationInput start(Consumer<StartLiveNotificationInput> change) {
+        StartLiveNotificationInput input = validStart();
         change.accept(input);
         return input;
     }
 
     @Test
     void aStartDashXWouldRefuseFailsBeforeTheRoundTrip() {
-        Map<String, Consumer<StartLiveActivityInput>> refused = new HashMap<>();
-        refused.put("activityKey", input -> input.setActivityKey("  "));
-        refused.put("activityType", input -> input.setActivityType("x".repeat(256)));
+        Map<String, Consumer<StartLiveNotificationInput>> refused = new HashMap<>();
+        refused.put("notificationKey", input -> input.setNotificationKey("  "));
+        refused.put("notificationType", input -> input.setNotificationType("x".repeat(256)));
         refused.put("state is required", input -> input.setState(null));
         refused.put("at least one recipient", input -> input.setRecipients(List.of()));
         refused.put("at most 1000 recipients", input -> input.setRecipients(
@@ -273,15 +273,15 @@ class DashXLiveActivityTest {
         refused.put("4096-byte limit", input -> input.setState(Map.of("title", "x".repeat(5000))));
 
         refused.forEach((fragment, change) ->
-            assertRejected(dashx.startLiveActivity(start(change)), fragment)
+            assertRejected(dashx.startLiveNotification(start(change)), fragment)
         );
     }
 
     @Test
     void validationAcceptsEveryShapeDashXAccepts() {
-        List<StartLiveActivityInput> starts = List.of(
+        List<StartLiveNotificationInput> starts = List.of(
             validStart(),
-            start(input -> input.setActivityKey(" " + "k".repeat(255) + " ")),
+            start(input -> input.setNotificationKey(" " + "k".repeat(255) + " ")),
             start(input -> input.setAlert(Map.of(
                 "title", Map.of("loc-key", "ORDER_TITLE"),
                 "body", Map.of("loc-key", "ORDER_BODY", "loc-args", List.of("#1"))
@@ -297,43 +297,43 @@ class DashXLiveActivityTest {
                 new ArrayList<>(Collections.nCopies(1000, accountByUid("user_42")))
             ))
         );
-        starts.forEach(input -> assertDoesNotThrow(() -> LiveActivityValidation.validateStart(input)));
+        starts.forEach(input -> assertDoesNotThrow(() -> LiveNotificationValidation.validateStart(input)));
 
-        UpdateLiveActivityInput update = validUpdate();
+        UpdateLiveNotificationInput update = validUpdate();
         update.setAlert(Map.of("title", "Out for delivery"));
-        assertDoesNotThrow(() -> LiveActivityValidation.validateUpdate(update));
+        assertDoesNotThrow(() -> LiveNotificationValidation.validateUpdate(update));
 
-        EndLiveActivityInput end = validEnd();
-        end.setDismissPolicy(dismissPolicy(LiveActivityDismissPolicyKind.AFTER_SECONDS, 4 * 60 * 60));
-        assertDoesNotThrow(() -> LiveActivityValidation.validateEnd(end));
-        assertDoesNotThrow(() -> LiveActivityValidation.validateEnd(validEnd()));
+        EndLiveNotificationInput end = validEnd();
+        end.setDismissPolicy(dismissPolicy(LiveNotificationDismissPolicyKind.AFTER_SECONDS, 4 * 60 * 60));
+        assertDoesNotThrow(() -> LiveNotificationValidation.validateEnd(end));
+        assertDoesNotThrow(() -> LiveNotificationValidation.validateEnd(validEnd()));
     }
 
     @Test
     void anUpdateOrEndDashXWouldRefuseFailsBeforeTheRoundTrip() {
-        UpdateLiveActivityInput withoutState = validUpdate();
+        UpdateLiveNotificationInput withoutState = validUpdate();
         withoutState.setState(null);
-        assertRejected(dashx.updateLiveActivity(withoutState), "state is required");
-        assertRejected(dashx.updateLiveActivity(null), "cannot be null");
+        assertRejected(dashx.updateLiveNotification(withoutState), "state is required");
+        assertRejected(dashx.updateLiveNotification(null), "cannot be null");
 
-        Map<String, LiveActivityDismissPolicyInput> policies = Map.of(
-            "between 1 and 14400", dismissPolicy(LiveActivityDismissPolicyKind.AFTER_SECONDS, 14401),
-            "between 1 and 14400 ", dismissPolicy(LiveActivityDismissPolicyKind.AFTER_SECONDS, null),
-            "only to the AFTER_SECONDS", dismissPolicy(LiveActivityDismissPolicyKind.IMMEDIATE, 30),
+        Map<String, LiveNotificationDismissPolicyInput> policies = Map.of(
+            "between 1 and 14400", dismissPolicy(LiveNotificationDismissPolicyKind.AFTER_SECONDS, 14401),
+            "between 1 and 14400 ", dismissPolicy(LiveNotificationDismissPolicyKind.AFTER_SECONDS, null),
+            "only to the AFTER_SECONDS", dismissPolicy(LiveNotificationDismissPolicyKind.IMMEDIATE, 30),
             "needs a kind", dismissPolicy(null, null)
         );
         policies.forEach((fragment, policy) -> {
-            EndLiveActivityInput end = validEnd();
+            EndLiveNotificationInput end = validEnd();
             end.setDismissPolicy(policy);
-            assertRejected(dashx.endLiveActivity(end), fragment.trim());
+            assertRejected(dashx.endLiveNotification(end), fragment.trim());
         });
 
-        EndLiveActivityInput blankKey = validEnd();
-        blankKey.setActivityKey("");
-        assertRejected(dashx.endLiveActivity(blankKey), "activityKey");
-        assertRejected(dashx.getLiveActivity(null, " ", null), "exactly one");
+        EndLiveNotificationInput blankKey = validEnd();
+        blankKey.setNotificationKey("");
+        assertRejected(dashx.endLiveNotification(blankKey), "notificationKey");
+        assertRejected(dashx.getLiveNotification(null, " ", null), "exactly one");
         assertRejected(
-            dashx.getLiveActivity("11111111-1111-4111-8111-111111111111", "order_1", null),
+            dashx.getLiveNotification("11111111-1111-4111-8111-111111111111", "order_1", null),
             "exactly one"
         );
     }

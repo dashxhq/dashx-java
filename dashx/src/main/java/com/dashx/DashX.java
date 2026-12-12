@@ -12,7 +12,7 @@ import com.dashx.graphql.GroupService;
 import com.dashx.graphql.IssueActivityService;
 import com.dashx.graphql.IssueService;
 import com.dashx.graphql.KeysetPager;
-import com.dashx.graphql.LiveActivityService;
+import com.dashx.graphql.LiveNotificationService;
 import com.dashx.graphql.RecordService;
 import com.dashx.graphql.generated.types.Account;
 import com.dashx.graphql.generated.types.AccountKind;
@@ -22,16 +22,16 @@ import com.dashx.graphql.generated.types.Broadcast;
 import com.dashx.graphql.generated.types.Conversation;
 import com.dashx.graphql.generated.types.CreateBroadcastInput;
 import com.dashx.graphql.generated.types.CreateIssueInput;
-import com.dashx.graphql.generated.types.EndLiveActivityInput;
+import com.dashx.graphql.generated.types.EndLiveNotificationInput;
 import com.dashx.graphql.generated.types.IdentifyAccountInput;
 import com.dashx.graphql.generated.types.Issue;
-import com.dashx.graphql.generated.types.LiveActivity;
+import com.dashx.graphql.generated.types.LiveNotification;
 import com.dashx.graphql.generated.types.SearchRecordsInput;
 import com.dashx.graphql.generated.types.StartInAppChatConversationInput;
-import com.dashx.graphql.generated.types.StartLiveActivityInput;
+import com.dashx.graphql.generated.types.StartLiveNotificationInput;
 import com.dashx.graphql.generated.types.TrackEventInput;
 import com.dashx.graphql.generated.types.TrackEventResponse;
-import com.dashx.graphql.generated.types.UpdateLiveActivityInput;
+import com.dashx.graphql.generated.types.UpdateLiveNotificationInput;
 import com.dashx.graphql.generated.types.UpsertIssueInput;
 import com.dashx.graphql.generated.types.Group;
 import com.dashx.graphql.utils.SearchRecordsOptions;
@@ -85,7 +85,7 @@ public class DashX {
     private ConversationService conversationService;
     private GroupService groupService;
     private IssueActivityService issueActivityService;
-    private LiveActivityService liveActivityService;
+    private LiveNotificationService liveNotificationService;
 
     private DashX(String instanceName) {
         this.instanceName = instanceName;
@@ -148,7 +148,7 @@ public class DashX {
         this.broadcastService = new BroadcastService(graphqlClient);
         this.conversationService = new ConversationService(graphqlClient);
         this.groupService = new GroupService(graphqlClient);
-        this.liveActivityService = new LiveActivityService(graphqlClient);
+        this.liveNotificationService = new LiveNotificationService(graphqlClient);
         this.issueActivityService = new IssueActivityService(
             graphqlClient,
             accountService,
@@ -944,128 +944,129 @@ public class DashX {
     }
 
     /**
-     * Starts a Live Activity (iOS) / Live Update (Android) on its recipients' devices.
+     * Starts a Live Notification on its recipients' devices.
      *
      * <p>Recipients are {@code ACCOUNT} ({@code accountId}, or {@code data.accountUid}),
      * {@code GROUP} ({@code groupId}) or {@code ACCOUNT_SEGMENT} (an account filter under
      * {@code data.filter}), every account an identified user. iOS requires an {@code alert} with a
-     * {@code title} and a {@code body} to start an activity. DashX delivers asynchronously: the
-     * returned activity means the start was accepted.
+     * {@code title} and a {@code body} to start a Live Notification. DashX delivers asynchronously:
+     * the returned Live Notification means the start was accepted.
      *
-     * @param input The input data for starting the activity.
-     * @return A CompletableFuture completed with the started activity, or completed exceptionally
-     *         on validation, GraphQL or execution errors.
+     * @param input The input data for starting the Live Notification.
+     * @return A CompletableFuture completed with the started Live Notification, or completed
+     *         exceptionally on validation, GraphQL or execution errors.
      */
-    public CompletableFuture<LiveActivity> startLiveActivity(
-        StartLiveActivityInput input
+    public CompletableFuture<LiveNotification> startLiveNotification(
+        StartLiveNotificationInput input
     ) {
         try {
-            LiveActivityValidation.validateStart(input);
+            LiveNotificationValidation.validateStart(input);
         } catch (DashXValidationException e) {
             return failedFuture(e);
         }
 
         ensureConfigured();
 
-        logger.debug("Starting Live Activity '{}'", input.getActivityKey());
-        return liveActivityService.startLiveActivity(input).toFuture();
+        logger.debug("Starting Live Notification '{}'", input.getNotificationKey());
+        return liveNotificationService.startLiveNotification(input).toFuture();
     }
 
     /**
-     * Pushes a new state to the running Live Activity with the input's activity key. Devices show
-     * the latest state they receive, so an update that arrives late never moves them backwards.
+     * Pushes a new state to the running Live Notification with the input's notification key.
+     * Devices show the latest state they receive, so an update that arrives late never moves them
+     * backwards.
      *
      * @param input The input data for the update.
-     * @return A CompletableFuture completed with the updated activity, or completed exceptionally
-     *         on validation, GraphQL or execution errors.
+     * @return A CompletableFuture completed with the updated Live Notification, or completed
+     *         exceptionally on validation, GraphQL or execution errors.
      */
-    public CompletableFuture<LiveActivity> updateLiveActivity(
-        UpdateLiveActivityInput input
+    public CompletableFuture<LiveNotification> updateLiveNotification(
+        UpdateLiveNotificationInput input
     ) {
         try {
-            LiveActivityValidation.validateUpdate(input);
+            LiveNotificationValidation.validateUpdate(input);
         } catch (DashXValidationException e) {
             return failedFuture(e);
         }
 
         ensureConfigured();
 
-        logger.debug("Updating Live Activity '{}'", input.getActivityKey());
-        return liveActivityService.updateLiveActivity(input).toFuture();
+        logger.debug("Updating Live Notification '{}'", input.getNotificationKey());
+        return liveNotificationService.updateLiveNotification(input).toFuture();
     }
 
     /**
-     * Ends the running Live Activity with the input's activity key, optionally with a final state
-     * and a dismiss policy.
+     * Ends the running Live Notification with the input's notification key, optionally with a
+     * final state and a dismiss policy.
      *
-     * @param input The input data for ending the activity.
-     * @return A CompletableFuture completed with the ended activity, or completed exceptionally on
-     *         validation, GraphQL or execution errors.
+     * @param input The input data for ending the Live Notification.
+     * @return A CompletableFuture completed with the ended Live Notification, or completed
+     *         exceptionally on validation, GraphQL or execution errors.
      */
-    public CompletableFuture<LiveActivity> endLiveActivity(
-        EndLiveActivityInput input
+    public CompletableFuture<LiveNotification> endLiveNotification(
+        EndLiveNotificationInput input
     ) {
         try {
-            LiveActivityValidation.validateEnd(input);
+            LiveNotificationValidation.validateEnd(input);
         } catch (DashXValidationException e) {
             return failedFuture(e);
         }
 
         ensureConfigured();
 
-        logger.debug("Ending Live Activity '{}'", input.getActivityKey());
-        return liveActivityService.endLiveActivity(input).toFuture();
+        logger.debug("Ending Live Notification '{}'", input.getNotificationKey());
+        return liveNotificationService.endLiveNotification(input).toFuture();
     }
 
     /**
-     * Fetches a Live Activity by its id, or by its activity key: the key's running activity, or
-     * its latest run once none is running.
+     * Fetches a Live Notification by its id, or by its notification key: the key's running Live
+     * Notification, or its latest run once none is running.
      *
-     * @param id The activity id, or null to look it up by key
-     * @param activityKey The activity key, or null to look it up by id
+     * @param id The Live Notification id, or null to look it up by key
+     * @param notificationKey The notification key, or null to look it up by id
      * @param targetEnvironment Optional target environment identifier to scope the query
-     * @return A CompletableFuture completed with the activity, or completed exceptionally on
-     *         validation, GraphQL or execution errors.
+     * @return A CompletableFuture completed with the Live Notification, or completed
+     *         exceptionally on validation, GraphQL or execution errors.
      */
-    public CompletableFuture<LiveActivity> getLiveActivity(
+    public CompletableFuture<LiveNotification> getLiveNotification(
         String id,
-        String activityKey,
+        String notificationKey,
         String targetEnvironment
     ) {
-        if (isBlank(id) == isBlank(activityKey)) {
+        if (isBlank(id) == isBlank(notificationKey)) {
             return failedFuture(new DashXValidationException(
-                "Pass exactly one of a Live Activity id or an activityKey"
+                "Pass exactly one of a Live Notification id or a notificationKey"
             ));
         }
 
         ensureConfigured();
 
-        logger.debug("Getting Live Activity id: '{}', key: '{}'", id, activityKey);
-        return liveActivityService
-            .getLiveActivity(id, activityKey, targetEnvironment)
+        logger.debug("Getting Live Notification id: '{}', key: '{}'", id, notificationKey);
+        return liveNotificationService
+            .getLiveNotification(id, notificationKey, targetEnvironment)
             .toFuture();
     }
 
-    public CompletableFuture<LiveActivity> getLiveActivity(String id) {
-        return getLiveActivity(id, null, null);
+    public CompletableFuture<LiveNotification> getLiveNotification(String id) {
+        return getLiveNotification(id, null, null);
     }
 
-    public CompletableFuture<LiveActivity> getLiveActivityByKey(String activityKey) {
-        return getLiveActivity(null, activityKey, null);
+    public CompletableFuture<LiveNotification> getLiveNotificationByKey(String notificationKey) {
+        return getLiveNotification(null, notificationKey, null);
     }
 
     /**
-     * Lists Live Activities with optional filtering, ordering, and pagination.
+     * Lists Live Notifications with optional filtering, ordering, and pagination.
      *
      * @param filter Optional filter criteria
      * @param order Optional ordering criteria
      * @param limit Optional maximum number of results
      * @param page Optional page number for pagination
      * @param targetEnvironment Optional target environment identifier to scope the query
-     * @return A CompletableFuture completed with the matching activities, or completed
+     * @return A CompletableFuture completed with the matching Live Notifications, or completed
      *         exceptionally on GraphQL or execution errors.
      */
-    public CompletableFuture<List<LiveActivity>> listLiveActivities(
+    public CompletableFuture<List<LiveNotification>> listLiveNotifications(
         Map<String, Object> filter,
         List<Map<String, Object>> order,
         Integer limit,
@@ -1075,70 +1076,70 @@ public class DashX {
         ensureConfigured();
 
         logger.debug(
-            "Listing Live Activities with filter: {}, limit: {}, page: {}",
+            "Listing Live Notifications with filter: {}, limit: {}, page: {}",
             filter,
             limit,
             page
         );
-        return liveActivityService
-            .listLiveActivities(filter, order, limit, page, targetEnvironment)
+        return liveNotificationService
+            .listLiveNotifications(filter, order, limit, page, targetEnvironment)
             .toFuture();
     }
 
-    public CompletableFuture<List<LiveActivity>> listLiveActivities(
+    public CompletableFuture<List<LiveNotification>> listLiveNotifications(
         Map<String, Object> filter,
         List<Map<String, Object>> order,
         Integer limit,
         Integer page
     ) {
-        return listLiveActivities(filter, order, limit, page, null);
+        return listLiveNotifications(filter, order, limit, page, null);
     }
 
-    public CompletableFuture<List<LiveActivity>> listLiveActivities(
+    public CompletableFuture<List<LiveNotification>> listLiveNotifications(
         Map<String, Object> filter,
         List<Map<String, Object>> order
     ) {
-        return listLiveActivities(filter, order, null, null, null);
+        return listLiveNotifications(filter, order, null, null, null);
     }
 
-    public CompletableFuture<List<LiveActivity>> listLiveActivities(
+    public CompletableFuture<List<LiveNotification>> listLiveNotifications(
         Map<String, Object> filter
     ) {
-        return listLiveActivities(filter, null, null, null, null);
+        return listLiveNotifications(filter, null, null, null, null);
     }
 
-    public CompletableFuture<List<LiveActivity>> listLiveActivities() {
-        return listLiveActivities(null, null, null, null, null);
+    public CompletableFuture<List<LiveNotification>> listLiveNotifications() {
+        return listLiveNotifications(null, null, null, null, null);
     }
 
     /**
-     * Counts Live Activities matching the provided filter.
+     * Counts Live Notifications matching the provided filter.
      *
      * @param filter Optional filter criteria
      * @param targetEnvironment Optional target environment identifier to scope the query
      * @return A CompletableFuture completed with the count, or completed exceptionally on GraphQL
      *         or execution errors.
      */
-    public CompletableFuture<AggregateResponse> aggregateLiveActivities(
+    public CompletableFuture<AggregateResponse> aggregateLiveNotifications(
         Map<String, Object> filter,
         String targetEnvironment
     ) {
         ensureConfigured();
 
-        logger.debug("Aggregating Live Activities with filter: {}", filter);
-        return liveActivityService
-            .aggregateLiveActivities(filter, targetEnvironment)
+        logger.debug("Aggregating Live Notifications with filter: {}", filter);
+        return liveNotificationService
+            .aggregateLiveNotifications(filter, targetEnvironment)
             .toFuture();
     }
 
-    public CompletableFuture<AggregateResponse> aggregateLiveActivities(
+    public CompletableFuture<AggregateResponse> aggregateLiveNotifications(
         Map<String, Object> filter
     ) {
-        return aggregateLiveActivities(filter, null);
+        return aggregateLiveNotifications(filter, null);
     }
 
-    public CompletableFuture<AggregateResponse> aggregateLiveActivities() {
-        return aggregateLiveActivities(null, null);
+    public CompletableFuture<AggregateResponse> aggregateLiveNotifications() {
+        return aggregateLiveNotifications(null, null);
     }
 
     /** Default identity-token lifetime: 7 days. */

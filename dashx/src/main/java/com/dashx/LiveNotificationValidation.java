@@ -1,13 +1,13 @@
 package com.dashx;
 
 import com.dashx.exception.DashXValidationException;
-import com.dashx.graphql.generated.types.EndLiveActivityInput;
-import com.dashx.graphql.generated.types.LiveActivityDismissPolicyInput;
-import com.dashx.graphql.generated.types.LiveActivityDismissPolicyKind;
+import com.dashx.graphql.generated.types.EndLiveNotificationInput;
+import com.dashx.graphql.generated.types.LiveNotificationDismissPolicyInput;
+import com.dashx.graphql.generated.types.LiveNotificationDismissPolicyKind;
 import com.dashx.graphql.generated.types.RecipientKind;
 import com.dashx.graphql.generated.types.RecipientStubInput;
-import com.dashx.graphql.generated.types.StartLiveActivityInput;
-import com.dashx.graphql.generated.types.UpdateLiveActivityInput;
+import com.dashx.graphql.generated.types.StartLiveNotificationInput;
+import com.dashx.graphql.generated.types.UpdateLiveNotificationInput;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
@@ -15,14 +15,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Edge validation for the Live Activity operations, kept pure so it is testable without a
+ * Edge validation for the Live Notification operations, kept pure so it is testable without a
  * configured client or a network call.
  *
  * <p>Every rule mirrors one DashX enforces, for a named, immediate failure instead of a round
  * trip. The server stays authoritative: nothing here may be stricter than it, or the SDK would
  * reject requests DashX accepts.
  */
-final class LiveActivityValidation {
+final class LiveNotificationValidation {
 
     static final int MAX_KEY_LENGTH = 255;
     static final int MAX_RECIPIENTS = 1000;
@@ -36,14 +36,14 @@ final class LiveActivityValidation {
     );
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    private LiveActivityValidation() {}
+    private LiveNotificationValidation() {}
 
-    static void validateStart(StartLiveActivityInput input) {
+    static void validateStart(StartLiveNotificationInput input) {
         if (input == null) {
-            throw new DashXValidationException("StartLiveActivityInput cannot be null");
+            throw new DashXValidationException("StartLiveNotificationInput cannot be null");
         }
-        validateKey("activityKey", input.getActivityKey());
-        validateKey("activityType", input.getActivityType());
+        validateKey("notificationKey", input.getNotificationKey());
+        validateKey("notificationType", input.getNotificationType());
         if (input.getState() == null) {
             throw new DashXValidationException("state is required");
         }
@@ -52,22 +52,22 @@ final class LiveActivityValidation {
         validateSize(input.getAttributes(), input.getState(), input.getAlert());
     }
 
-    static void validateUpdate(UpdateLiveActivityInput input) {
+    static void validateUpdate(UpdateLiveNotificationInput input) {
         if (input == null) {
-            throw new DashXValidationException("UpdateLiveActivityInput cannot be null");
+            throw new DashXValidationException("UpdateLiveNotificationInput cannot be null");
         }
-        validateKey("activityKey", input.getActivityKey());
+        validateKey("notificationKey", input.getNotificationKey());
         if (input.getState() == null) {
             throw new DashXValidationException("state is required");
         }
         validateSize(input.getState(), input.getAlert());
     }
 
-    static void validateEnd(EndLiveActivityInput input) {
+    static void validateEnd(EndLiveNotificationInput input) {
         if (input == null) {
-            throw new DashXValidationException("EndLiveActivityInput cannot be null");
+            throw new DashXValidationException("EndLiveNotificationInput cannot be null");
         }
-        validateKey("activityKey", input.getActivityKey());
+        validateKey("notificationKey", input.getNotificationKey());
         validateDismissPolicy(input.getDismissPolicy());
         validateSize(input.getState(), input.getAlert());
     }
@@ -91,7 +91,7 @@ final class LiveActivityValidation {
         }
         if (recipients.size() > MAX_RECIPIENTS) {
             throw new DashXValidationException(
-                "A Live Activity takes at most " +
+                "A Live Notification takes at most " +
                 MAX_RECIPIENTS +
                 " recipients; use a GROUP or ACCOUNT_SEGMENT for more"
             );
@@ -104,7 +104,7 @@ final class LiveActivityValidation {
     private static void validateRecipient(RecipientStubInput recipient) {
         if (recipient == null || !RECIPIENT_KINDS.contains(recipient.getKind())) {
             throw new DashXValidationException(
-                "Live Activity recipients must be ACCOUNT, GROUP or ACCOUNT_SEGMENT"
+                "Live Notification recipients must be ACCOUNT, GROUP or ACCOUNT_SEGMENT"
             );
         }
         Map<String, Object> data = recipient.getData();
@@ -136,7 +136,7 @@ final class LiveActivityValidation {
         return value instanceof String text && !text.trim().isEmpty();
     }
 
-    /** iOS needs an alert to start an activity. */
+    /** iOS needs an alert to start a Live Notification. */
     private static void validateAlert(Map<String, Object> alert) {
         if (alert == null || !isAlertText(alert.get("title")) || !isAlertText(alert.get("body"))) {
             throw new DashXValidationException(
@@ -150,7 +150,7 @@ final class LiveActivityValidation {
             || value instanceof Map<?, ?> localized && localized.containsKey("loc-key");
     }
 
-    private static void validateDismissPolicy(LiveActivityDismissPolicyInput policy) {
+    private static void validateDismissPolicy(LiveNotificationDismissPolicyInput policy) {
         if (policy == null) {
             return;
         }
@@ -158,7 +158,7 @@ final class LiveActivityValidation {
             throw new DashXValidationException("A dismiss policy needs a kind");
         }
         Integer seconds = policy.getAfterSeconds();
-        if (policy.getKind() == LiveActivityDismissPolicyKind.AFTER_SECONDS) {
+        if (policy.getKind() == LiveNotificationDismissPolicyKind.AFTER_SECONDS) {
             if (seconds == null || seconds < 1 || seconds > MAX_DISMISS_AFTER_SECONDS) {
                 throw new DashXValidationException(
                     "afterSeconds must be between 1 and " + MAX_DISMISS_AFTER_SECONDS
@@ -185,7 +185,7 @@ final class LiveActivityValidation {
         }
         if (bytes > MAX_PAYLOAD_BYTES) {
             throw new DashXValidationException(
-                "Live Activity payload is over the " +
+                "Live Notification payload is over the " +
                 MAX_PAYLOAD_BYTES +
                 "-byte limit iOS and Android allow (" +
                 bytes +
@@ -198,7 +198,7 @@ final class LiveActivityValidation {
         try {
             return JSON.writeValueAsBytes(value).length;
         } catch (JsonProcessingException e) {
-            throw new DashXValidationException("Live Activity payload is not valid JSON");
+            throw new DashXValidationException("Live Notification payload is not valid JSON");
         }
     }
 }
