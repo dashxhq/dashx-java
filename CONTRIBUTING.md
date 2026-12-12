@@ -50,6 +50,17 @@ gradle -q :tasks --all
 
 ## Publishing
 
+CI publishes every release. To cut one:
+
+1. Set `dashx` in [gradle/libs.versions.toml](gradle/libs.versions.toml) to the new version. Both `dashx-java` and `dashx-spring-boot-starter` are published with it.
+2. Merge into `main`. The [Publish workflow](.github/workflows/publish.yml) builds and tests, publishes both artifacts to Maven Central (released automatically, no manual step in the Sonatype portal), then tags the merge commit with the version, for example `1.8.0`.
+
+Every push to `main` publishes, so bump the version in each merge: Maven Central rejects a version that is already published.
+
+### Publishing manually
+
+Use this only when CI cannot publish.
+
 You will need `gnupg` to generate the signing keys. If you don't have it installed, please run:
 ```
 brew install gnupg gnupg2
@@ -112,11 +123,12 @@ signing.password=GPG_KEY_PASSPHRASE
 ```
 
 #### Publishing a new version
-Please make sure you've set the new version number in the [build file](dashx/build.gradle) before publishing.
-
-To publish the new version, run:
+Set the new version in [gradle/libs.versions.toml](gradle/libs.versions.toml), then run the same tasks CI runs:
 ```
-gradle publish
+./gradlew dashx:publishToMavenCentral dashx-spring-boot-starter:publishToMavenCentral
 ```
 
-If all goes correctly, you should be able to see a new deployment in your [Sonatype account](https://central.sonatype.com/publishing/deployments).
+If all goes correctly, you should be able to see the new deployment in your [Sonatype account](https://central.sonatype.com/publishing/deployments). It is released automatically. Then tag the published commit, as CI would have:
+```
+git tag 1.8.0 && git push origin 1.8.0
+```

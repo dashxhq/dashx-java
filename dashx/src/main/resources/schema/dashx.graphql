@@ -15,6 +15,9 @@ type Query {
     groupsList(filter: JSON, order: [JSON!], limit: Int, page: Int): [Group!]!
     issueStatusesList(filter: JSON, order: [JSON!], limit: Int, page: Int): [IssueStatus!]!
     activitiesList(filter: JSON, order: [JSON!], limit: Int, page: Int): [Activity!]!
+    liveNotification(id: UUID, notificationKey: String, targetEnvironment: String): LiveNotification!
+    liveNotificationsList(filter: JSON, order: [JSON!], limit: Int, page: Int, targetEnvironment: String): [LiveNotification!]!
+    liveNotificationsAggregate(filter: JSON, targetEnvironment: String): AggregateResponse!
 }
 
 # `updateIssue` is deliberately NOT declared here. Codegen would emit an `UpdateIssueInput` POJO
@@ -28,6 +31,9 @@ type Mutation {
     upsertIssue(input: UpsertIssueInput!): Issue!
     createBroadcast(input: CreateBroadcastInput!): Broadcast!
     startInAppChatConversation(input: StartInAppChatConversationInput!): Conversation!
+    startLiveNotification(input: StartLiveNotificationInput!): LiveNotification!
+    updateLiveNotification(input: UpdateLiveNotificationInput!): LiveNotification!
+    endLiveNotification(input: EndLiveNotificationInput!): LiveNotification!
 }
 
 type Account {
@@ -183,6 +189,31 @@ type Broadcast {
     clickedMessagesCount: Int
     scheduledAt: Timestamp
     custom: JSON
+    createdAt: Timestamp!
+    updatedAt: Timestamp!
+}
+
+type LiveNotification {
+    id: UUID!
+    workspaceId: UUID!
+    environmentId: UUID!
+    apnsIntegrationId: UUID
+    fcmIntegrationId: UUID
+    notificationKey: String!
+    notificationType: String!
+    status: LiveNotificationStatus!
+    sequence: Int!
+    stateTimestamp: Int!
+    attributes: JSON!
+    currentState: JSON!
+    iosOverrides: JSON
+    androidOverrides: JSON
+    apnsChannelId: String
+    staleAt: Timestamp
+    dismissAt: Timestamp
+    startedAt: Timestamp!
+    endedAt: Timestamp
+    expiresAt: Timestamp!
     createdAt: Timestamp!
     updatedAt: Timestamp!
 }
@@ -371,4 +402,86 @@ enum BroadcastStatus {
     QUEUED
     PROCESSED
     FAILED
+}
+
+input RecipientStubInput {
+    kind: RecipientKind!
+    accountId: UUID
+    groupId: UUID
+    target: RecipientTarget
+    data: JSON
+    custom: JSON
+}
+
+input LiveNotificationDismissPolicyInput {
+    kind: LiveNotificationDismissPolicyKind!
+    afterSeconds: Int
+}
+
+input StartLiveNotificationInput {
+    notificationKey: String!
+    notificationType: String!
+    recipients: [RecipientStubInput!]!
+    attributes: JSON
+    state: JSON!
+    ios: JSON
+    android: JSON
+    alert: JSON!
+    priority: LiveNotificationPriority
+    staleAt: Timestamp
+    expiresAt: Timestamp
+    broadcast: Boolean
+    targetEnvironment: String
+}
+
+input UpdateLiveNotificationInput {
+    notificationKey: String!
+    state: JSON!
+    ios: JSON
+    android: JSON
+    alert: JSON
+    priority: LiveNotificationPriority
+    staleAt: Timestamp
+    targetEnvironment: String
+}
+
+input EndLiveNotificationInput {
+    notificationKey: String!
+    state: JSON
+    alert: JSON
+    priority: LiveNotificationPriority
+    dismissPolicy: LiveNotificationDismissPolicyInput
+    targetEnvironment: String
+}
+
+enum RecipientKind {
+    DIRECT_CONTACT
+    ACCOUNT
+    GROUP
+    ACCOUNT_SEGMENT
+    GROUP_SEGMENT
+    RESOURCE_SEGMENT
+}
+
+enum RecipientTarget {
+    TO
+    CC
+    BCC
+}
+
+enum LiveNotificationStatus {
+    ACTIVE
+    ENDED
+    EXPIRED
+}
+
+enum LiveNotificationPriority {
+    HIGH
+    NORMAL
+}
+
+enum LiveNotificationDismissPolicyKind {
+    DEFAULT
+    IMMEDIATE
+    AFTER_SECONDS
 }

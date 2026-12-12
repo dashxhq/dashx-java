@@ -12,6 +12,7 @@ import com.dashx.graphql.GroupService;
 import com.dashx.graphql.IssueActivityService;
 import com.dashx.graphql.IssueService;
 import com.dashx.graphql.KeysetPager;
+import com.dashx.graphql.LiveNotificationService;
 import com.dashx.graphql.RecordService;
 import com.dashx.graphql.generated.types.Account;
 import com.dashx.graphql.generated.types.AccountKind;
@@ -21,12 +22,16 @@ import com.dashx.graphql.generated.types.Broadcast;
 import com.dashx.graphql.generated.types.Conversation;
 import com.dashx.graphql.generated.types.CreateBroadcastInput;
 import com.dashx.graphql.generated.types.CreateIssueInput;
+import com.dashx.graphql.generated.types.EndLiveNotificationInput;
 import com.dashx.graphql.generated.types.IdentifyAccountInput;
 import com.dashx.graphql.generated.types.Issue;
+import com.dashx.graphql.generated.types.LiveNotification;
 import com.dashx.graphql.generated.types.SearchRecordsInput;
 import com.dashx.graphql.generated.types.StartInAppChatConversationInput;
+import com.dashx.graphql.generated.types.StartLiveNotificationInput;
 import com.dashx.graphql.generated.types.TrackEventInput;
 import com.dashx.graphql.generated.types.TrackEventResponse;
+import com.dashx.graphql.generated.types.UpdateLiveNotificationInput;
 import com.dashx.graphql.generated.types.UpsertIssueInput;
 import com.dashx.graphql.generated.types.Group;
 import com.dashx.graphql.utils.SearchRecordsOptions;
@@ -80,6 +85,7 @@ public class DashX {
     private ConversationService conversationService;
     private GroupService groupService;
     private IssueActivityService issueActivityService;
+    private LiveNotificationService liveNotificationService;
 
     private DashX(String instanceName) {
         this.instanceName = instanceName;
@@ -142,6 +148,7 @@ public class DashX {
         this.broadcastService = new BroadcastService(graphqlClient);
         this.conversationService = new ConversationService(graphqlClient);
         this.groupService = new GroupService(graphqlClient);
+        this.liveNotificationService = new LiveNotificationService(graphqlClient);
         this.issueActivityService = new IssueActivityService(
             graphqlClient,
             accountService,
@@ -934,6 +941,205 @@ public class DashX {
 
         logger.debug("Creating broadcast");
         return broadcastService.createBroadcast(input).toFuture();
+    }
+
+    /**
+     * Starts a Live Notification on its recipients' devices.
+     *
+     * <p>Recipients are {@code ACCOUNT} ({@code accountId}, or {@code data.accountUid}),
+     * {@code GROUP} ({@code groupId}) or {@code ACCOUNT_SEGMENT} (an account filter under
+     * {@code data.filter}), every account an identified user. iOS requires an {@code alert} with a
+     * {@code title} and a {@code body} to start a Live Notification. DashX delivers asynchronously:
+     * the returned Live Notification means the start was accepted.
+     *
+     * @param input The input data for starting the Live Notification.
+     * @return A CompletableFuture completed with the started Live Notification, or completed
+     *         exceptionally on validation, GraphQL or execution errors.
+     */
+    public CompletableFuture<LiveNotification> startLiveNotification(
+        StartLiveNotificationInput input
+    ) {
+        try {
+            LiveNotificationValidation.validateStart(input);
+        } catch (DashXValidationException e) {
+            return failedFuture(e);
+        }
+
+        ensureConfigured();
+
+        logger.debug("Starting Live Notification '{}'", input.getNotificationKey());
+        return liveNotificationService.startLiveNotification(input).toFuture();
+    }
+
+    /**
+     * Pushes a new state to the running Live Notification with the input's notification key.
+     * Devices show the latest state they receive, so an update that arrives late never moves them
+     * backwards.
+     *
+     * @param input The input data for the update.
+     * @return A CompletableFuture completed with the updated Live Notification, or completed
+     *         exceptionally on validation, GraphQL or execution errors.
+     */
+    public CompletableFuture<LiveNotification> updateLiveNotification(
+        UpdateLiveNotificationInput input
+    ) {
+        try {
+            LiveNotificationValidation.validateUpdate(input);
+        } catch (DashXValidationException e) {
+            return failedFuture(e);
+        }
+
+        ensureConfigured();
+
+        logger.debug("Updating Live Notification '{}'", input.getNotificationKey());
+        return liveNotificationService.updateLiveNotification(input).toFuture();
+    }
+
+    /**
+     * Ends the running Live Notification with the input's notification key, optionally with a
+     * final state and a dismiss policy.
+     *
+     * @param input The input data for ending the Live Notification.
+     * @return A CompletableFuture completed with the ended Live Notification, or completed
+     *         exceptionally on validation, GraphQL or execution errors.
+     */
+    public CompletableFuture<LiveNotification> endLiveNotification(
+        EndLiveNotificationInput input
+    ) {
+        try {
+            LiveNotificationValidation.validateEnd(input);
+        } catch (DashXValidationException e) {
+            return failedFuture(e);
+        }
+
+        ensureConfigured();
+
+        logger.debug("Ending Live Notification '{}'", input.getNotificationKey());
+        return liveNotificationService.endLiveNotification(input).toFuture();
+    }
+
+    /**
+     * Fetches a Live Notification by its id, or by its notification key: the key's running Live
+     * Notification, or its latest run once none is running.
+     *
+     * @param id The Live Notification id, or null to look it up by key
+     * @param notificationKey The notification key, or null to look it up by id
+     * @param targetEnvironment Optional target environment identifier to scope the query
+     * @return A CompletableFuture completed with the Live Notification, or completed
+     *         exceptionally on validation, GraphQL or execution errors.
+     */
+    public CompletableFuture<LiveNotification> getLiveNotification(
+        String id,
+        String notificationKey,
+        String targetEnvironment
+    ) {
+        if (isBlank(id) == isBlank(notificationKey)) {
+            return failedFuture(new DashXValidationException(
+                "Pass exactly one of a Live Notification id or a notificationKey"
+            ));
+        }
+
+        ensureConfigured();
+
+        logger.debug("Getting Live Notification id: '{}', key: '{}'", id, notificationKey);
+        return liveNotificationService
+            .getLiveNotification(id, notificationKey, targetEnvironment)
+            .toFuture();
+    }
+
+    public CompletableFuture<LiveNotification> getLiveNotification(String id) {
+        return getLiveNotification(id, null, null);
+    }
+
+    public CompletableFuture<LiveNotification> getLiveNotificationByKey(String notificationKey) {
+        return getLiveNotification(null, notificationKey, null);
+    }
+
+    /**
+     * Lists Live Notifications with optional filtering, ordering, and pagination.
+     *
+     * @param filter Optional filter criteria
+     * @param order Optional ordering criteria
+     * @param limit Optional maximum number of results
+     * @param page Optional page number for pagination
+     * @param targetEnvironment Optional target environment identifier to scope the query
+     * @return A CompletableFuture completed with the matching Live Notifications, or completed
+     *         exceptionally on GraphQL or execution errors.
+     */
+    public CompletableFuture<List<LiveNotification>> listLiveNotifications(
+        Map<String, Object> filter,
+        List<Map<String, Object>> order,
+        Integer limit,
+        Integer page,
+        String targetEnvironment
+    ) {
+        ensureConfigured();
+
+        logger.debug(
+            "Listing Live Notifications with filter: {}, limit: {}, page: {}",
+            filter,
+            limit,
+            page
+        );
+        return liveNotificationService
+            .listLiveNotifications(filter, order, limit, page, targetEnvironment)
+            .toFuture();
+    }
+
+    public CompletableFuture<List<LiveNotification>> listLiveNotifications(
+        Map<String, Object> filter,
+        List<Map<String, Object>> order,
+        Integer limit,
+        Integer page
+    ) {
+        return listLiveNotifications(filter, order, limit, page, null);
+    }
+
+    public CompletableFuture<List<LiveNotification>> listLiveNotifications(
+        Map<String, Object> filter,
+        List<Map<String, Object>> order
+    ) {
+        return listLiveNotifications(filter, order, null, null, null);
+    }
+
+    public CompletableFuture<List<LiveNotification>> listLiveNotifications(
+        Map<String, Object> filter
+    ) {
+        return listLiveNotifications(filter, null, null, null, null);
+    }
+
+    public CompletableFuture<List<LiveNotification>> listLiveNotifications() {
+        return listLiveNotifications(null, null, null, null, null);
+    }
+
+    /**
+     * Counts Live Notifications matching the provided filter.
+     *
+     * @param filter Optional filter criteria
+     * @param targetEnvironment Optional target environment identifier to scope the query
+     * @return A CompletableFuture completed with the count, or completed exceptionally on GraphQL
+     *         or execution errors.
+     */
+    public CompletableFuture<AggregateResponse> aggregateLiveNotifications(
+        Map<String, Object> filter,
+        String targetEnvironment
+    ) {
+        ensureConfigured();
+
+        logger.debug("Aggregating Live Notifications with filter: {}", filter);
+        return liveNotificationService
+            .aggregateLiveNotifications(filter, targetEnvironment)
+            .toFuture();
+    }
+
+    public CompletableFuture<AggregateResponse> aggregateLiveNotifications(
+        Map<String, Object> filter
+    ) {
+        return aggregateLiveNotifications(filter, null);
+    }
+
+    public CompletableFuture<AggregateResponse> aggregateLiveNotifications() {
+        return aggregateLiveNotifications(null, null);
     }
 
     /** Default identity-token lifetime: 7 days. */
