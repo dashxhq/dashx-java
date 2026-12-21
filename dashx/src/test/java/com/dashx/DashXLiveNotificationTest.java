@@ -11,6 +11,8 @@ import com.dashx.graphql.generated.types.EndLiveNotificationInput;
 import com.dashx.graphql.generated.types.LiveNotification;
 import com.dashx.graphql.generated.types.LiveNotificationDismissPolicyInput;
 import com.dashx.graphql.generated.types.LiveNotificationDismissPolicyKind;
+import com.dashx.graphql.generated.types.LiveNotificationDismissalScope;
+import com.dashx.graphql.generated.types.LiveNotificationPresence;
 import com.dashx.graphql.generated.types.LiveNotificationStatus;
 import com.dashx.graphql.generated.types.RecipientKind;
 import com.dashx.graphql.generated.types.RecipientStubInput;
@@ -127,6 +129,10 @@ class DashXLiveNotificationTest {
             .thenReturn(new LiveNotification());
         LiveNotificationService service = new LiveNotificationService(mockClient);
         StartLiveNotificationInput start = validStart();
+        start.setIntegrationId("33333333-3333-4333-8333-333333333333");
+        start.setDismissalScope(LiveNotificationDismissalScope.KEY);
+        start.setDismissalHoldSeconds(3600);
+        start.setPresence(LiveNotificationPresence.WHILE_AWAY);
         UpdateLiveNotificationInput update = validUpdate();
         EndLiveNotificationInput end = validEnd();
 
@@ -197,7 +203,10 @@ class DashXLiveNotificationTest {
                 "currentState": {"title": "On the way", "progress": {"current": 60, "total": 100}},
                 "apnsChannelId": "dHN0LXNyY2gtY2hubA==",
                 "startedAt": "2026-12-09T10:00:00",
-                "expiresAt": "2026-12-09T18:00:00"
+                "expiresAt": "2026-12-09T18:00:00",
+                "dismissalScope": "KEY",
+                "dismissalHoldSeconds": 3600,
+                "presence": "WHILE_AWAY"
             }}}
             """
         );
@@ -216,6 +225,9 @@ class DashXLiveNotificationTest {
         assertEquals(LiveNotificationStatus.ACTIVE, notification.getStatus());
         assertEquals(3, notification.getSequence());
         assertEquals("dHN0LXNyY2gtY2hubA==", notification.getApnsChannelId());
+        assertEquals(LiveNotificationDismissalScope.KEY, notification.getDismissalScope());
+        assertEquals(3600, notification.getDismissalHoldSeconds());
+        assertEquals(LiveNotificationPresence.WHILE_AWAY, notification.getPresence());
         assertEquals(
             Map.of("current", 60, "total", 100),
             notification.getCurrentState().get("progress")
@@ -271,6 +283,11 @@ class DashXLiveNotificationTest {
         )));
         refused.put("title and a body", input -> input.setAlert(Map.of("title", "Order #98765")));
         refused.put("4096-byte limit", input -> input.setState(Map.of("title", "x".repeat(5000))));
+        refused.put("only to the KEY dismissal scope", input -> input.setDismissalHoldSeconds(60));
+        refused.put("between 1 and 2592000", input -> {
+            input.setDismissalScope(LiveNotificationDismissalScope.KEY);
+            input.setDismissalHoldSeconds(2592001);
+        });
 
         refused.forEach((fragment, change) ->
             assertRejected(dashx.startLiveNotification(start(change)), fragment)
@@ -295,7 +312,12 @@ class DashXLiveNotificationTest {
             ))),
             start(input -> input.setRecipients(
                 new ArrayList<>(Collections.nCopies(1000, accountByUid("user_42")))
-            ))
+            )),
+            start(input -> input.setDismissalScope(LiveNotificationDismissalScope.KEY)),
+            start(input -> {
+                input.setDismissalScope(LiveNotificationDismissalScope.KEY);
+                input.setDismissalHoldSeconds(2592000);
+            })
         );
         starts.forEach(input -> assertDoesNotThrow(() -> LiveNotificationValidation.validateStart(input)));
 

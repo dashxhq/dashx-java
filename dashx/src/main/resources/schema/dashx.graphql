@@ -214,6 +214,9 @@ type LiveNotification {
     startedAt: Timestamp!
     endedAt: Timestamp
     expiresAt: Timestamp!
+    dismissalScope: LiveNotificationDismissalScope!
+    dismissalHoldSeconds: Int
+    presence: LiveNotificationPresence!
     createdAt: Timestamp!
     updatedAt: Timestamp!
 }
@@ -431,6 +434,10 @@ input StartLiveNotificationInput {
     staleAt: Timestamp
     expiresAt: Timestamp
     broadcast: Boolean
+    dismissalScope: LiveNotificationDismissalScope
+    dismissalHoldSeconds: Int
+    presence: LiveNotificationPresence
+    integrationId: UUID
     targetEnvironment: String
 }
 
@@ -484,4 +491,14 @@ enum LiveNotificationDismissPolicyKind {
     DEFAULT
     IMMEDIATE
     AFTER_SECONDS
+}
+
+enum LiveNotificationDismissalScope {
+    RUN
+    KEY
+}
+
+enum LiveNotificationPresence {
+    ALWAYS
+    WHILE_AWAY
 }

@@ -54,6 +54,9 @@ public class LiveNotificationService {
                 startedAt
                 endedAt
                 expiresAt
+                dismissalScope
+                dismissalHoldSeconds
+                presence
                 createdAt
                 updatedAt
             }

@@ -4,6 +4,7 @@ import com.dashx.exception.DashXValidationException;
 import com.dashx.graphql.generated.types.EndLiveNotificationInput;
 import com.dashx.graphql.generated.types.LiveNotificationDismissPolicyInput;
 import com.dashx.graphql.generated.types.LiveNotificationDismissPolicyKind;
+import com.dashx.graphql.generated.types.LiveNotificationDismissalScope;
 import com.dashx.graphql.generated.types.RecipientKind;
 import com.dashx.graphql.generated.types.RecipientStubInput;
 import com.dashx.graphql.generated.types.StartLiveNotificationInput;
@@ -28,6 +29,7 @@ final class LiveNotificationValidation {
     static final int MAX_RECIPIENTS = 1000;
     static final int MAX_PAYLOAD_BYTES = 4096;
     static final int MAX_DISMISS_AFTER_SECONDS = 4 * 60 * 60;
+    static final int MAX_DISMISSAL_HOLD_SECONDS = 30 * 24 * 60 * 60;
 
     private static final Set<RecipientKind> RECIPIENT_KINDS = Set.of(
         RecipientKind.ACCOUNT,
@@ -49,6 +51,7 @@ final class LiveNotificationValidation {
         }
         validateRecipients(input.getRecipients());
         validateAlert(input.getAlert());
+        validateDismissal(input.getDismissalScope(), input.getDismissalHoldSeconds());
         validateSize(input.getAttributes(), input.getState(), input.getAlert());
     }
 
@@ -148,6 +151,23 @@ final class LiveNotificationValidation {
     private static boolean isAlertText(Object value) {
         return hasText(value)
             || value instanceof Map<?, ?> localized && localized.containsKey("loc-key");
+    }
+
+    /** A run left without a scope is dismissed run by run, so a hold length needs KEY. */
+    private static void validateDismissal(LiveNotificationDismissalScope scope, Integer holdSeconds) {
+        if (holdSeconds == null) {
+            return;
+        }
+        if (scope != LiveNotificationDismissalScope.KEY) {
+            throw new DashXValidationException(
+                "dismissalHoldSeconds applies only to the KEY dismissal scope"
+            );
+        }
+        if (holdSeconds < 1 || holdSeconds > MAX_DISMISSAL_HOLD_SECONDS) {
+            throw new DashXValidationException(
+                "dismissalHoldSeconds must be between 1 and " + MAX_DISMISSAL_HOLD_SECONDS
+            );
+        }
     }
 
     private static void validateDismissPolicy(LiveNotificationDismissPolicyInput policy) {
