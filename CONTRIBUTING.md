@@ -53,6 +53,7 @@ gradle -q :tasks --all
 CI publishes every release. To cut one:
 
 1. Set `dashx` in [gradle/libs.versions.toml](gradle/libs.versions.toml) to the new version. Both `dashx-java` and `dashx-spring-boot-starter` are published with it.
+   Move the `Unreleased` entries in [CHANGELOG.md](CHANGELOG.md) under the new version and its date.
 2. Merge into `main`. The [Publish workflow](.github/workflows/publish.yml) builds and tests, publishes both artifacts to Maven Central (released automatically, no manual step in the Sonatype portal), then tags the merge commit with the version, for example `1.8.0`.
 
 Every push to `main` publishes, so bump the version in each merge: Maven Central rejects a version that is already published.
